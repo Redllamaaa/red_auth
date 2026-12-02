@@ -1,0 +1,7 @@
+#!/bin/sh
+# Enforce Conventional Commits: type(scope)?!?: subject
+head -n1 "$1" | grep -Eq '^(Merge |Revert |fixup! |squash! )|^(feat|fix|chore|docs|refactor|test|perf|style|build|ci)(\([a-z0-9._/-]+\))?!?: .+' || {
+  echo "commit-msg: use Conventional Commits, e.g. 'fix: reject expired invite tokens'" >&2
+  echo "types: feat fix chore docs refactor test perf style build ci" >&2
+  exit 1
+}
