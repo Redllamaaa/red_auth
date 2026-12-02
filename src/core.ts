@@ -1,0 +1,130 @@
+// Framework-free auth helpers: hashing, tokens, roles. Safe to unit test.
+import { randomBytes, scryptSync, createHash, timingSafeEqual } from "crypto";
+import type { User } from "./schema";
+import type { UserRole, PublicUser } from "./types";
+
+export type { PublicUser };
+
+const PASSWORD_KEY_LENGTH = 64;
+const GRAVATAR_DEFAULT_SIZE = 64;
+const GRAVATAR_DEFAULT_FALLBACK = "mp";
+
+export function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
+}
+
+export function getGravatarUrl(
+  email: string,
+  opts: {
+    size?: number;
+    fallback?: "mp" | "identicon" | "retro" | "robohash" | "404";
+  } = {},
+) {
+  const { size = GRAVATAR_DEFAULT_SIZE, fallback = GRAVATAR_DEFAULT_FALLBACK } =
+    opts;
+  const hash = createHash("sha256").update(normalizeEmail(email)).digest("hex");
+
+  return `https://gravatar.com/avatar/${hash}?s=${size}&d=${fallback}`;
+}
+
+export function toPublicUser(user: User): PublicUser {
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    avatarUrl: getGravatarUrl(user.email),
+  };
+}
+
+export function createPasswordHash(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  const derivedKey = scryptSync(password, salt, PASSWORD_KEY_LENGTH).toString(
+    "hex",
+  );
+  return `${salt}:${derivedKey}`;
+}
+
+export function verifyPasswordHash(password: string, storedHash: string) {
+  const [salt, hash] = storedHash.split(":");
+  if (!salt || !hash) {
+    return false;
+  }
+
+  const derivedKey = scryptSync(password, salt, PASSWORD_KEY_LENGTH).toString(
+    "hex",
+  );
+  const hashBuffer = Buffer.from(hash, "hex");
+  const derivedBuffer = Buffer.from(derivedKey, "hex");
+
+  if (hashBuffer.length !== derivedBuffer.length) {
+    return false;
+  }
+
+  return timingSafeEqual(hashBuffer, derivedBuffer);
+}
+
+export function createToken() {
+  return randomBytes(32).toString("hex");
+}
+
+export function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function isSessionVersionCurrent(
+  tokenVersion: unknown,
+  currentVersion: number,
+) {
+  return Number.isSafeInteger(tokenVersion) && tokenVersion === currentVersion;
+}
+
+export function isAuthorized(role: UserRole) {
+  return role === "admin" || role === "editor";
+}
+
+export function isAdminRole(role: UserRole): role is "admin" {
+  return role === "admin";
+}
+
+export function getBootstrapOwnerCredentials() {
+  const email = process.env.WATCHLIST_OWNER_EMAIL;
+  const password = process.env.WATCHLIST_OWNER_PASSWORD;
+
+  if (!email || !password) {
+    return null;
+  }
+
+  return {
+    email: normalizeEmail(email),
+    password,
+  };
+}
+
+type BootstrapUser = Pick<
+  User,
+  "id" | "email" | "role" | "passwordHash" | "sessionVersion"
+>;
+
+// First login with the owner credentials creates the admin. `create` must
+// insert-or-do-nothing; if two logins race, the loser looks the row up and
+// is accepted only if its password matches the winner's.
+export async function getOrCreateBootstrapUser(
+  email: string,
+  password: string,
+  create: () => Promise<BootstrapUser | null>,
+  find: (email: string) => Promise<BootstrapUser | null>,
+) {
+  const user =
+    (await create()) ??
+    (await find(email).then((raced) =>
+      raced && verifyPasswordHash(password, raced.passwordHash) ? raced : null,
+    ));
+  if (!user) return null;
+
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    sessionVersion: user.sessionVersion,
+  };
+}
