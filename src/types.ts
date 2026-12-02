@@ -12,12 +12,7 @@ export type PublicUser = {
 
 declare module "next-auth" {
   interface Session {
-    user: {
-      id: string;
-      email: string;
-      role: UserRole;
-      avatarUrl: string;
-    };
+    user: PublicUser;
   }
 
   interface User {
