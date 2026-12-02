@@ -1,0 +1,145 @@
+"use client";
+
+import { cn } from "./ui/utils";
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { signIn } from "next-auth/react";
+import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
+import { Button } from "./ui/button";
+import { FloatingInput } from "./ui/floating-input";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Field, FieldGroup } from "./ui/field";
+import { useRouter } from "next/dist/client/components/navigation";
+
+export function LoginForm({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileInstance>(null);
+
+  const emailError =
+    email.length > 0 && !email.includes("@")
+      ? "Enter a valid email address."
+      : undefined;
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    if (!captchaToken) {
+      setError("Please complete the verification challenge.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const result = await signIn("credentials", {
+        email,
+        password,
+        captchaToken,
+        redirect: false,
+      });
+
+      if (result?.error) {
+        setError(
+          "The email address or password you entered is incorrect. Please check your credentials and try again.",
+        );
+        turnstileRef.current?.reset();
+        setCaptchaToken(null);
+        return;
+      }
+
+      router.push("/");
+      router.refresh();
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <Card>
+        <CardHeader className="text-center">
+          <CardTitle className="text-xl">Welcome back</CardTitle>
+          <CardDescription>
+            Login to your account to continue using Redllamaaa.uk
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit}>
+            <FieldGroup>
+              <Field>
+                <FloatingInput
+                  id="email"
+                  label="Email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
+                  required
+                  className={cn(
+                    emailError && "border-red-500 focus:border-red-500",
+                  )}
+                />
+              </Field>
+              <Field>
+                <div className="flex items-center"></div>
+                <FloatingInput
+                  id="password"
+                  label="Password"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="new-password"
+                  required
+                  className={cn(error && "border-red-500 focus:border-red-500")}
+                />
+                {error && (
+                  <a
+                    href="https://redllamaaa.uk/forgot-password"
+                    className="ml-auto text-sm underline-offset-4 hover:underline"
+                  >
+                    Forgot your password?
+                  </a>
+                )}
+              </Field>
+              {error && <p className="text-sm text-red-600">{error}</p>}
+
+              <Field>
+                <div className="flex justify-center">
+                  <Turnstile
+                    ref={turnstileRef}
+                    siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+                    onSuccess={(t) => setCaptchaToken(t)}
+                    onExpire={() => setCaptchaToken(null)}
+                    onError={() => setCaptchaToken(null)}
+                  />
+                </div>
+              </Field>
+
+              <Field>
+                <Button type="submit" disabled={loading || !captchaToken}>
+                  {loading ? "Logging in..." : "Login"}
+                </Button>
+              </Field>
+            </FieldGroup>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

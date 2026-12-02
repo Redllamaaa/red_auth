@@ -3,7 +3,7 @@
 import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { eq } from "drizzle-orm";
-import { getDb } from "./db";
+import { db } from "./db";
 import { users } from "./schema";
 import {
   createPasswordHash,
@@ -19,7 +19,7 @@ import { verifyTurnstileToken } from "./turnstile";
 const isProd = process.env.NODE_ENV === "production";
 
 function findUserByEmail(email: string) {
-  return getDb()
+  return db
     .select()
     .from(users)
     .where(eq(users.email, email))
@@ -83,7 +83,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             email,
             password,
             async () => {
-              const [createdUser] = await getDb()
+              const [createdUser] = await db
                 .insert(users)
                 .values({
                   email,
@@ -145,7 +145,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return null;
       }
 
-      const [currentUser] = await getDb()
+      const [currentUser] = await db
         .select({
           email: users.email,
           role: users.role,

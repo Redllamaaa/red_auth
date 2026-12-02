@@ -5,6 +5,9 @@
   "description": "Shared Auth.js login for the *.redllamaaa.uk apps",
   "type": "module",
   "exports": {
+    "./ui/*": "./src/ui/*.tsx",
+    "./login-form": "./src/login-form.tsx",
+    "./theme-provider": "./src/theme-provider.tsx",
     "./*": "./src/*.ts"
   },
   "files": [
@@ -19,7 +22,14 @@
     "drizzle-orm": "^0.45.2",
     "next": ">=16.2.0",
     "next-auth": "5.0.0-beta.32",
-    "resend": "^6.18.0"
+    "resend": "^6.18.0",
+    "@base-ui/react": "^1.6.0",
+    "@marsidev/react-turnstile": "^1.5.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "next-themes": "^0.4.6",
+    "react": ">=19",
+    "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {
     "@neondatabase/serverless": "^1.2.1",
@@ -30,6 +40,14 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "^6.0.0",
-    "resend": "^6.39.0"
+    "resend": "^6.39.0",
+    "@base-ui/react": "^1.6.0",
+    "@marsidev/react-turnstile": "^1.5.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "next-themes": "^0.4.6",
+    "tailwind-merge": "^3.6.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
   }
 }
