@@ -1,0 +1,170 @@
+// Auth.js config shared by every *.redllamaaa.uk app. The session cookie is
+// set on the parent domain, so all apps must agree on what a valid token is.
+import NextAuth from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
+import { eq } from "drizzle-orm";
+import { getDb } from "./db";
+import { users } from "./schema";
+import {
+  createPasswordHash,
+  getBootstrapOwnerCredentials,
+  getGravatarUrl,
+  getOrCreateBootstrapUser,
+  isSessionVersionCurrent,
+  normalizeEmail,
+  verifyPasswordHash,
+} from "./core";
+import { verifyTurnstileToken } from "./turnstile";
+
+const isProd = process.env.NODE_ENV === "production";
+
+function findUserByEmail(email: string) {
+  return getDb()
+    .select()
+    .from(users)
+    .where(eq(users.email, email))
+    .limit(1)
+    .then(([user]) => user ?? null);
+}
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
+  secret: process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET,
+  session: { strategy: "jwt" },
+  pages: {
+    signIn: "/login",
+  },
+  cookies: {
+    sessionToken: {
+      name: isProd ? "__Secure-authjs.session-token" : "authjs.session-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: isProd,
+        domain: isProd ? ".redllamaaa.uk" : undefined,
+      },
+    },
+  },
+  providers: [
+    CredentialsProvider({
+      name: "Credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+        captchaToken: { label: "Captcha Token", type: "text" },
+      },
+      async authorize(credentials) {
+        const email = normalizeEmail((credentials?.email as string) ?? "");
+        const password = (credentials?.password as string) ?? "";
+        const captchaToken = (credentials?.captchaToken as string) ?? "";
+
+        if (!email || !password || !captchaToken) {
+          return null;
+        }
+
+        if (!(await verifyTurnstileToken(captchaToken))) {
+          return null;
+        }
+
+        const user = await findUserByEmail(email);
+
+        if (!user) {
+          const bootstrap = getBootstrapOwnerCredentials();
+          if (
+            !bootstrap ||
+            bootstrap.email !== email ||
+            bootstrap.password !== password
+          ) {
+            return null;
+          }
+
+          return getOrCreateBootstrapUser(
+            email,
+            password,
+            async () => {
+              const [createdUser] = await getDb()
+                .insert(users)
+                .values({
+                  email,
+                  passwordHash: createPasswordHash(password),
+                  role: "admin",
+                })
+                .onConflictDoNothing({ target: users.email })
+                .returning();
+              return createdUser ?? null;
+            },
+            findUserByEmail,
+          );
+        }
+
+        if (!verifyPasswordHash(password, user.passwordHash)) {
+          return null;
+        }
+
+        return {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          sessionVersion: user.sessionVersion,
+        };
+      },
+    }),
+  ],
+  callbacks: {
+    async session({ session, token }) {
+      if (session.user) {
+        if (typeof token.sub === "string") {
+          session.user.id = token.sub;
+        }
+        if (typeof token.email === "string") {
+          session.user.email = token.email;
+          session.user.avatarUrl = getGravatarUrl(token.email);
+        }
+        if (token.role) {
+          session.user.role = token.role;
+        }
+      }
+      return session;
+    },
+    async jwt({ token, user }) {
+      if (user) {
+        token.sub = user.id;
+        token.email = user.email;
+        token.role = user.role;
+        token.sessionVersion = user.sessionVersion;
+        return token;
+      }
+
+      // Every request re-reads the user, so role changes apply immediately
+      // and a password reset (which bumps session_version) ends old sessions.
+      if (
+        typeof token.sub !== "string" ||
+        !Number.isSafeInteger(token.sessionVersion)
+      ) {
+        return null;
+      }
+
+      const [currentUser] = await getDb()
+        .select({
+          email: users.email,
+          role: users.role,
+          sessionVersion: users.sessionVersion,
+        })
+        .from(users)
+        .where(eq(users.id, token.sub))
+        .limit(1);
+
+      if (
+        !currentUser ||
+        !isSessionVersionCurrent(token.sessionVersion, currentUser.sessionVersion)
+      ) {
+        return null;
+      }
+
+      token.email = currentUser.email;
+      token.role = currentUser.role;
+      return token;
+    },
+  },
+});
