@@ -9,19 +9,8 @@ export async function requireRole(
 ): Promise<Session> {
   const session = await auth();
 
-  if (!session?.user) {
-    redirect("/login");
-  }
+  if (!session?.user) redirect("/login");
+  if (!check(session.user.role)) forbidden();
 
-  // At this point session is guaranteed non-null — redirect() above
-  // throws and never returns if session was missing. The `as Session`
-  // is just to satisfy TS, since it doesn't always narrow through
-  // the optional-chained check.
-  const verifiedSession = session as Session;
-
-  if (!check(verifiedSession.user.role)) {
-    forbidden();
-  }
-
-  return verifiedSession;
+  return session;
 }
