@@ -1,6 +1,6 @@
-// The auth-owned tables. Each app's lib/db/schema.ts re-exports these and
-// defines its own tables (invites, watchlist_items, ...) next to them.
-import { integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+// Tables shared by every app. Each app's lib/db/schema.ts re-exports the ones
+// it uses and defines its own tables next to them.
+import { index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const userRoleEnum = pgEnum("user_role", ["admin", "editor", "viewer"]);
 
@@ -26,4 +26,43 @@ export const passwordResetTokens = pgTable("password_reset_tokens", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const invites = pgTable("invites", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  email: text("email").notNull(),
+  role: userRoleEnum("role").notNull().default("viewer"),
+  token: text("token").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  emailStatus: text("email_status", {
+    enum: ["pending", "sent", "failed"],
+  })
+    .notNull()
+    .default("pending"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  claimedUserId: uuid("claimed_user_id").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdByUserId: uuid("created_by_user_id").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const rateLimitBuckets = pgTable(
+  "rate_limit_buckets",
+  {
+    key: text("key").notNull(),
+    count: integer("count").notNull(),
+    windowStartedAt: timestamp("window_started_at", { withTimezone: true })
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.key] }),
+    index("rate_limit_buckets_window_started_at_idx").on(table.windowStartedAt),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
+export type Invite = typeof invites.$inferSelect;
