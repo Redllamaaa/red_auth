@@ -74,9 +74,9 @@ export function LoginForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="border border-border/60 py-8 shadow-none ring-0">
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">Welcome back</CardTitle>
+          <CardTitle className="text-2xl font-bold tracking-tight">Welcome back</CardTitle>
           <CardDescription>
             Login to your account to continue using Redllamaaa.uk
           </CardDescription>
@@ -119,7 +119,7 @@ export function LoginForm({
                   </a>
                 )}
               </Field>
-              {error && <p className="text-sm text-red-600">{error}</p>}
+              {error && <p className="text-sm text-destructive">{error}</p>}
 
               <Field>
                 <div className="flex justify-center">
@@ -134,7 +134,11 @@ export function LoginForm({
               </Field>
 
               <Field>
-                <Button type="submit" disabled={loading || !captchaToken}>
+                <Button
+                  type="submit"
+                  disabled={loading || !captchaToken}
+                  className="h-10 rounded-lg text-sm font-semibold"
+                >
                   {loading ? "Logging in..." : "Login"}
                 </Button>
               </Field>
