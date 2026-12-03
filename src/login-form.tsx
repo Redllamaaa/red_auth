@@ -56,7 +56,9 @@ export function LoginForm({
 
       if (result?.error) {
         setError(
-          "The email address or password you entered is incorrect. Please check your credentials and try again.",
+          result.code === "rate_limited"
+            ? "Too many login attempts. Please wait 15 minutes and try again."
+            : "The email address or password you entered is incorrect. Please check your credentials and try again.",
         );
         turnstileRef.current?.reset();
         setCaptchaToken(null);

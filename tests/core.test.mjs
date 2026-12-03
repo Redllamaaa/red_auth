@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createPasswordHash,
   getOrCreateBootstrapUser,
+  isCrossSiteRequest,
   isSessionVersionCurrent,
   verifyPasswordHash,
 } from "../src/core.ts";
@@ -50,4 +51,22 @@ test("bootstrap login accepts a concurrent insert only with the same password", 
   );
   assert.equal(await getOrCreateBootstrapUser(owner.email, "wrong", lost, async () => owner), null);
   assert.equal(await getOrCreateBootstrapUser(owner.email, "secret", lost, lost), null);
+});
+
+test("only same-origin or header-less requests count as same-site", () => {
+  const req = (h) => new Headers({ host: "dashboard.redllamaaa.uk", ...h });
+  const cross = (h) => isCrossSiteRequest(req(h));
+
+  assert.equal(cross({}), false); // curl / server-to-server
+  assert.equal(cross({ "sec-fetch-site": "same-origin" }), false);
+  assert.equal(cross({ "sec-fetch-site": "none" }), false);
+  assert.equal(cross({ "sec-fetch-site": "same-site" }), true); // sibling subdomain
+  assert.equal(cross({ "sec-fetch-site": "cross-site" }), true);
+  // Sec-Fetch-Site wins over a matching Origin.
+  assert.equal(cross({ "sec-fetch-site": "same-site", origin: "https://dashboard.redllamaaa.uk" }), true);
+
+  // Older browsers: fall back to Origin vs Host.
+  assert.equal(cross({ origin: "https://dashboard.redllamaaa.uk" }), false);
+  assert.equal(cross({ origin: "https://watchlist.redllamaaa.uk" }), true);
+  assert.equal(cross({ origin: "null" }), true);
 });

@@ -1,6 +1,7 @@
 // Auth.js config shared by every *.redllamaaa.uk app. The session cookie is
 // set on the parent domain, so all apps must agree on what a valid token is.
 import NextAuth from "next-auth";
+import { CredentialsSignin } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { eq } from "drizzle-orm";
 import { db } from "./db";
@@ -15,8 +16,17 @@ import {
   verifyPasswordHash,
 } from "./core";
 import { verifyTurnstileToken } from "./turnstile";
+import { clientIp, isRateLimited } from "./rate-limit";
 
 const isProd = process.env.NODE_ENV === "production";
+
+const LOGIN_LIMIT = 10;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+// Surfaces as `code: "rate_limited"` from the client signIn() call.
+class LoginRateLimited extends CredentialsSignin {
+  code = "rate_limited";
+}
 
 function findUserByEmail(email: string) {
   return db
@@ -54,7 +64,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
         captchaToken: { label: "Captcha Token", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const email = normalizeEmail((credentials?.email as string) ?? "");
         const password = (credentials?.password as string) ?? "";
         const captchaToken = (credentials?.captchaToken as string) ?? "";
@@ -65,6 +75,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         if (!(await verifyTurnstileToken(captchaToken))) {
           return null;
+        }
+
+        // Counted before the user lookup so unknown emails and the bootstrap
+        // path are throttled too, and a correct password can't slip through.
+        const ip = clientIp(request.headers);
+        const keys = [`login:email:${email}`, ...(ip ? [`login:ip:${ip}`] : [])];
+        if (await isRateLimited(keys, LOGIN_LIMIT, LOGIN_WINDOW_MS)) {
+          throw new LoginRateLimited();
         }
 
         const user = await findUserByEmail(email);

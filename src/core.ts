@@ -78,6 +78,23 @@ export function isSessionVersionCurrent(
   return Number.isSafeInteger(tokenVersion) && tokenVersion === currentVersion;
 }
 
+// The session cookie is shared by every *.redllamaaa.uk app and is SameSite=Lax,
+// so a page on any sibling subdomain could make credentialed requests. Only
+// same-origin browser requests (or non-browser ones, which send neither
+// header) may use it.
+export function isCrossSiteRequest(headers: { get(name: string): string | null }) {
+  const fetchSite = headers.get("sec-fetch-site");
+  if (fetchSite) return fetchSite !== "same-origin" && fetchSite !== "none";
+
+  const origin = headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== headers.get("host");
+  } catch {
+    return true; // "Origin: null" from sandboxed or opaque contexts
+  }
+}
+
 export function isAuthorized(role: UserRole) {
   return role === "admin" || role === "editor";
 }
