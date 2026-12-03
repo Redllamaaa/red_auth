@@ -30,7 +30,6 @@ export const invites = pgTable("invites", {
   id: uuid("id").defaultRandom().primaryKey(),
   email: text("email").notNull(),
   role: userRoleEnum("role").notNull().default("viewer"),
-  token: text("token").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
   emailStatus: text("email_status", {
     enum: ["pending", "sent", "failed"],
