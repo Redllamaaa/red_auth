@@ -33,6 +33,8 @@ export function toPublicUser(user: User): PublicUser {
     email: user.email,
     role: user.role,
     avatarUrl: getGravatarUrl(user.email),
+    displayName: user.displayName,
+    landingApp: user.landingApp,
   };
 }
 

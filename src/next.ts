@@ -142,6 +142,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (token.role) {
           session.user.role = token.role;
         }
+        session.user.displayName = token.displayName ?? null;
+        session.user.landingApp = token.landingApp ?? null;
       }
       return session;
     },
@@ -168,6 +170,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           email: users.email,
           role: users.role,
           sessionVersion: users.sessionVersion,
+          displayName: users.displayName,
+          landingApp: users.landingApp,
         })
         .from(users)
         .where(eq(users.id, token.sub))
@@ -182,6 +186,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       token.email = currentUser.email;
       token.role = currentUser.role;
+      token.displayName = currentUser.displayName;
+      token.landingApp = currentUser.landingApp;
       return token;
     },
   },

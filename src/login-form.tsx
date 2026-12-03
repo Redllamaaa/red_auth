@@ -15,12 +15,18 @@ import {
   CardTitle,
 } from "./ui/card";
 import { Field, FieldGroup } from "./ui/field";
+import { SITE_URLS } from "./sites";
+import type { PublicUser } from "./types";
 import { useRouter } from "next/dist/client/components/navigation";
 
 export function LoginForm({
   className,
+  followLandingApp = false,
   ...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & {
+  /** Send the user to the site they chose in settings ("After sign-in, go to"). */
+  followLandingApp?: boolean;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,6 +69,17 @@ export function LoginForm({
         turnstileRef.current?.reset();
         setCaptchaToken(null);
         return;
+      }
+
+      if (followLandingApp) {
+        const me = (await fetch("/api/auth/me")
+          .then((r) => r.json())
+          .catch(() => null)) as { user: PublicUser | null } | null;
+        const app = me?.user?.landingApp;
+        if (app && app !== "home") {
+          window.location.href = SITE_URLS[app];
+          return;
+        }
       }
 
       router.push("/");
