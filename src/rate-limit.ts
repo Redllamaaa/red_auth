@@ -17,9 +17,12 @@ export async function isRateLimited(
   const now = new Date();
   const windowStartedAt = new Date(now.getTime() - windowMs);
 
-  await db
-    .delete(rateLimitBuckets)
-    .where(lt(rateLimitBuckets.windowStartedAt, new Date(now.getTime() - DAY_MS)));
+  // ponytail: sampled cleanup keeps it off the hot path; use a cron if the table grows.
+  if (Math.random() < 0.01) {
+    await db
+      .delete(rateLimitBuckets)
+      .where(lt(rateLimitBuckets.windowStartedAt, new Date(now.getTime() - DAY_MS)));
+  }
 
   let limited = false;
   for (const key of keys) {
