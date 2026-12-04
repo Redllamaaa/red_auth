@@ -6,25 +6,15 @@ import type { UserRole, PublicUser } from "./types";
 export type { PublicUser };
 
 const PASSWORD_KEY_LENGTH = 64;
-const GRAVATAR_DEFAULT_SIZE = 64;
-const GRAVATAR_DEFAULT_FALLBACK = "mp";
 
 export function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
-export function getGravatarUrl(
-  email: string,
-  opts: {
-    size?: number;
-    fallback?: "mp" | "identicon" | "retro" | "robohash" | "404";
-  } = {},
-) {
-  const { size = GRAVATAR_DEFAULT_SIZE, fallback = GRAVATAR_DEFAULT_FALLBACK } =
-    opts;
+export function getGravatarUrl(email: string, size = 64) {
   const hash = createHash("sha256").update(normalizeEmail(email)).digest("hex");
 
-  return `https://gravatar.com/avatar/${hash}?s=${size}&d=${fallback}`;
+  return `https://gravatar.com/avatar/${hash}?s=${size}&d=mp`;
 }
 
 export function toPublicUser(user: User): PublicUser {

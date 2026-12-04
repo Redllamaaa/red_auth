@@ -1,4 +1,5 @@
 import { emailParagraph as p, sendBrandedEmail } from "./branded-email";
+import { SITE_URLS } from "./sites";
 
 interface SendPasswordResetEmailProps {
   email: string;
@@ -18,7 +19,7 @@ export function sendPasswordResetEmail({
     intro:
       p("We received a request to reset the password for your account.") +
       p("Click the button below to choose a new password."),
-    buttonHref: `https://redllamaaa.uk/reset-password?token=${token}`,
+    buttonHref: `${SITE_URLS.home}/reset-password?token=${token}`,
     buttonLabel: "Reset Password",
     outro:
       p(
