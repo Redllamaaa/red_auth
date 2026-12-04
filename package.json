@@ -1,10 +1,11 @@
 {
   "name": "@red/libs",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "private": true,
   "description": "Shared Auth.js login for the *.redllamaaa.uk apps",
   "type": "module",
   "exports": {
+    "./ui/utils": "./src/ui/utils.ts",
     "./ui/*": "./src/ui/*.tsx",
     "./login-form": "./src/login-form.tsx",
     "./*": "./src/*.ts"
